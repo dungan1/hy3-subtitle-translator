@@ -1,0 +1,26 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+dist/
+build/
+.env
+API.md
+*.hy3-progress.json
+*.tmp-*
+*.db
+# Runtime
+.runtime/
+.agents/
+*.log
+
+# Local video/subtitle assets
+*.mp4
+*.mkv
+*.webm
+examples/*5CvlKCBrPHI*
+examples/demo_zh_cli_test.srt
+
+# Organizer-provided reference assets
+参考样例/
