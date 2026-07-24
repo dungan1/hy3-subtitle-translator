@@ -40,7 +40,7 @@ async def main() -> None:
     model = os.getenv("HY3_MODEL", "hy3")
     config = AppConfig(
         input_path=Path("examples/demo_en.srt"),
-        output_path=Path("examples/demo_zh.srt"),
+        output_path=Path(".runtime/live_demo_zh.srt"),
         source_language="英语",
         target_language="简体中文",
         context="宏观经济学课程演示",
@@ -75,4 +75,3 @@ async def main() -> None:
 
 if __name__ == "__main__":
     asyncio.run(main())
-

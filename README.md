@@ -1,11 +1,15 @@
 # Hy3 Subtitle Translator
 
-一个使用 Hy3翻译 SRT 字幕的命令行程序。
+一个使用 Hy3 翻译 SRT 字幕的命令行程序。
 
 Hy3 在系统中承担源语言识别、术语分析、批量字幕翻译和语气重写；SRT 的编号、时间戳、排序、缓存和文件写入全部由本地确定性代码处理。
 
-详细文档：
+演示材料：
 
+- [CLI 演示步骤](examples/demo/demo.md)
+- [演示视频](examples/demo/demo.mp4)
+- [英文示例字幕](examples/demo_en.srt)
+- [中文示例字幕](examples/demo_zh.srt)
 
 ## 当前能力
 
@@ -26,10 +30,13 @@ Hy3 在系统中承担源语言识别、术语分析、批量字幕翻译和语�
 项目要求 Python 3.10+：
 
 ```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
+py -3 -m venv .venv
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+.\.venv\Scripts\Activate.ps1
 python -m pip install -e ".[test]"
 ```
+
+`.venv` 只供当前电脑和当前项目路径使用，不应上传到 GitHub。移动或重命名项目目录后，重新执行安装命令即可刷新 CLI 启动器。
 
 ## API 配置入口
 
@@ -37,26 +44,15 @@ python -m pip install -e ".[test]"
 
 ```powershell
 $env:HY3_BASE_URL = "https://tokenhub.tencentmaas.com/v1"
-$env:HY3_API_KEY = "你的-key"
 $env:HY3_MODEL = "hy3"
+$env:HY3_API_KEY = [System.Net.NetworkCredential]::new(
+  "",
+  (Read-Host "请输入 API Key" -AsSecureString)
+).Password
 ```
 
-也可以在单次命令中传入：
+输入 API Key 时屏幕不会显示字符，可以避免 Key 进入录屏和 PowerShell 历史。程序不会把 Key 写入日志、缓存或检查点。
 
-```powershell
-hy3-subtitle translate input.srt -t 中文 `
-  --base-url "https://你的接口地址/v1" `
-  --api-key "你的-key" `
-  --model "hy3"
-```
-
-推荐使用环境变量，避免 Key 留在 shell 历史中。程序不会把 Key 写入日志、缓存或检查点。
-
-当前默认不发送额外推理参数，与 `API.md` 给出的腾讯 MaaS 示例保持一致。如果服务确认支持并希望显式启用 Hy3 的 `reasoning_effort=no_think`，添加：
-
-```powershell
---reasoning-parameter
-```
 
 ## 使用
 
@@ -71,28 +67,32 @@ hy3-subtitle doctor
 在没有 API 时先检查执行计划：
 
 ```powershell
-hy3-subtitle translate "参考样例\01 - Lecture 1： Introduction to 14.02 Principles of Macroeconomics.srt" `
-  --target-lang 中文 `
+hy3-subtitle translate "examples\demo_en.srt" `
+  --target-lang 简体中文 `
   --source-lang 英语 `
-  --context "MIT 宏观经济学入门课程" `
+  --context "简短演示字幕" `
   --style spoken `
+  --output ".runtime\demo_output_zh.srt" `
   --dry-run
 ```
 
-真实翻译：
+配置 API 后执行真实翻译：
 
 ```powershell
-hy3-subtitle translate input.srt `
+hy3-subtitle translate "examples\demo_en.srt" `
+  --source-lang 英语 `
   --target-lang 简体中文 `
-  --context "大学宏观经济学课程" `
+  --context "简短演示字幕" `
   --style spoken `
-  --concurrency 4
+  --output ".runtime\demo_output_zh.srt" `
+  --overwrite
 ```
 
 检查 SRT：
 
 ```powershell
-hy3-subtitle inspect input.srt
+hy3-subtitle inspect "examples\demo_en.srt"
+hy3-subtitle inspect "examples\demo_zh.srt"
 ```
 
 查看与清理缓存：
@@ -126,23 +126,19 @@ Federal Reserve,美联储
 ## 测试
 
 ```powershell
-python -m pytest
+python -m pytest -q
 ```
 
-测试全部使用 Fake Provider，不需要 API Key，也不会访问网络。测试包括 SRT 解析/写回、分批、响应校验、缓存、检查点、并发重试、端到端恢复，以及 406 条参考字幕的结构回归。
+自动化测试不需要 API Key，也不会访问网络。测试包括 SRT 解析/写回、分批、响应校验、缓存、检查点、并发重试、端到端恢复，以及 `examples/demo_en.srt` 和 `examples/demo_zh.srt` 的编号、条数与时间轴一致性回归。
 
-项目还提供一个 3 条字幕的真实接口联调脚本。它优先读取 `HY3_API_KEY`，仅在本地开发时回退读取已被 `.gitignore` 排除的 `API.md`，且不会打印 Key：
+项目还提供一个 3 条字幕的真实接口联调脚本。该脚本使用 `examples/demo_en.srt` 作为输入，并将实时结果写入被 Git 忽略的 `.runtime/live_demo_zh.srt`。它优先读取 `HY3_API_KEY`，仅在本地开发时回退读取已被 `.gitignore` 排除的 `API.md`，且不会打印 Key：
 
 ```powershell
 python scripts/live_smoke.py
 ```
 
-2026-07-16 已使用腾讯 MaaS `hy3` 接口验证：首次运行完成 1 个翻译批次、0 次重试，生成 [examples/demo_zh.srt](examples/demo_zh.srt)；相同配置再次运行 API 翻译批次为 0，证明分析简报和字幕翻译缓存均生效。
+仓库中的 [examples/demo_zh.srt](examples/demo_zh.srt) 是已经验证的中文示例结果。2026-07-16 使用腾讯 MaaS `hy3` 接口完成真实联调：首次运行完成 1 个翻译批次、0 次重试；相同配置再次运行时 API 翻译批次为 0，证明分析简报和字幕翻译缓存均生效。
 
 ## 隐私
 
 字幕正文会发送到用户配置的远程 API。翻译缓存默认以明文保存在系统用户缓存目录；敏感任务可使用 `--no-cache --no-resume`。
-
-## CodeBuddy 协作记录
-
-当前项目骨架、SRT 处理、OpenAI 兼容 Provider、翻译调度、缓存恢复、CLI 和测试由 Codex 根据项目设计文档协作生成，后续在实际 API 联调中继续记录人工修改和工具协作内容。
